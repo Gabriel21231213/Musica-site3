@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Compositor Musical Avançado</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        input, textarea, select { margin: 10px 0; padding: 10px; width: 100%; }
+        button { padding: 10px 20px; background: #4CAF50; color: white; border: none; cursor: pointer; }
+        button:hover { background: #45a049; }
+        #suggestions, #harmony { margin-top: 20px; padding: 10px; background: #f0f0f0; }
+        #controls { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Compositor Musical Avançado</h1>
+
+    <h2>1. Insira a Letra da Música</h2>
+    <textarea id="lyrics" placeholder="Digite a letra aqui..." rows="6"></textarea>
+    
+    <h2>2. Escolha Instrumentos</h2>
+    <label><input type="checkbox" id="pianoCheck" checked> Piano</label>
+    <label><input type="checkbox" id="guitarCheck" checked> Violão</label>
+
+    <button onclick="generateChords()">Gerar Acordes por Frase</button>
+    <div id="suggestions"></div>
+
+    <h2>3. Toque a Música</h2>
+    <button onclick="playSong()">Tocar Música</button>
+    <button onclick="stopSong()">Parar Música</button>
+
+    <div id="harmony"></div>
+
+    <script>
+        let songSequence = [];
+        let isPlaying = false;
+        let synths = [];
+
+        // Função que gera acordes por frase
+        function generateChords() {
+            const lyrics = document.getElementById('lyrics').value.trim();
+            const phrases = lyrics.split('\n').filter(p => p.trim() !== '');
+            const suggestions = [];
+
+            phrases.forEach(phrase => {
+                const text = phrase.toLowerCase();
+                let chord = 'C';
+
+                if (text.includes('amor') || text.includes('feliz') || text.includes('alegre')) chord = 'C';
+                else if (text.includes('triste') || text.includes('dor') || text.includes('choro')) chord = 'Am';
+                else if (text.includes('rock') || text.includes('energia')) chord = 'E';
+                else if (text.includes('solidão') || text.includes('sozinha')) chord = 'Dm';
+                else chord = 'F'; // padrão neutro
+
+                // duração baseada no tamanho da frase: 0.5s por palavra, mínimo 1s
+                const duration = Math.max(phrase.split(' ').length * 0.5, 1);
+
+                suggestions.push({phrase, chord, duration});
+            });
+
+            songSequence = suggestions; // salva para tocar depois
+
+            // Mostra na tela
+            document.getElementById('suggestions').innerHTML = `
+                <h3>Acordes por frase:</h3>
+                <ul>${suggestions.map(s => `<li>"${s.phrase}" → ${s.chord} (${s.duration}s)</li>`).join('')}</ul>
+            `;
+        }
+
+        // Função para tocar a música sequencialmente
+        async function playSong() {
+            if (songSequence.length === 0) {
+                alert('Gere os acordes primeiro!');
+                return;
+            }
+
+            if (isPlaying) return; // evita clicar várias vezes
+
+            await Tone.start();
+            isPlaying = true;
+
+            // cria synths para instrumentos selecionados
+            synths = [];
+            if (document.getElementById('pianoCheck').checked) {
+                synths.push(new Tone.PolySynth(Tone.Synth).toDestination());
+            }
+            if (document.getElementById('guitarCheck').checked) {
+                synths.push(new Tone.PolySynth(Tone.Synth).toDestination());
+            }
+
+            for (let s of songSequence) {
+                if (!isPlaying) break;
+
+                // notas básicas para cada acorde
+                const chordNotes = {
+                    'C': ['C4','E4','G4'],
+                    'Am': ['A3','C4','E4'],
+                    'E': ['E4','G#4','B4'],
+                    'F': ['F4','A4','C5'],
+                    'Dm': ['D4','F4','A4']
+                };
+
+                const notes = chordNotes[s.chord] || ['C4','E4','G4'];
+
+                // toca em todos os synths selecionados
+                synths.forEach(synth => synth.triggerAttackRelease(notes, s.duration + 's'));
+
+                await new Promise(r => setTimeout(r, s.duration * 1000)); // espera a duração
+            }
+
+            isPlaying = false;
+        }
+
+        // Botão de parar música
+        function stopSong() {
+            isPlaying = false;
+            synths.forEach(synth => synth.releaseAll());
+        }
+
+    </script>
+</body>
+</html>
